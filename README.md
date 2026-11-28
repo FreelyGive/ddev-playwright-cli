@@ -34,12 +34,25 @@ Because it runs inside the container, it trusts DDEV's mkcert CA, so you can ope
 
 On each `ddev start`, the add-on:
 
-- adds `@playwright/cli` to your project's `package.json` (if not already declared) and installs it;
+- adds `@playwright/cli` to your project's `package.json` (if not already declared) and installs it. That is the root `package.json` unless you [set another directory](#keeping-the-npm-project-out-of-the-project-root);
 - installs the Chromium browser into `/mnt/ddev-global-cache/playwright-browsers` (DDEV's shared global cache, or on DDEV v1.25.6+ a link to the persistent per-project cache, see below);
 - installs the Playwright CLI Claude skills into `.claude/skills/`;
 - adds DDEV's mkcert CA to the browser's trust store so it can open `https://*.ddev.site` URLs.
 
 Commit the resulting changes — the `.ddev/` directory, the `package.json`/lockfile updates, and `.claude/skills/` — to version control.
+
+## Keeping the npm project out of the project root
+
+By default the add-on uses the `package.json` in the project root, and creates one if there is none. To keep it elsewhere, for example next to an existing Playwright test suite in `tests/playwright`, point `PLAYWRIGHT_CLI_DIR` at that directory and restart:
+
+```sh
+ddev dotenv set .ddev/.env.web --playwright-cli-dir=/var/www/html/tests/playwright
+ddev restart
+```
+
+The directory must already exist. The add-on adds `@playwright/cli` to its `package.json` (creating one if needed), installs from its lockfile, and puts its `playwright-cli` on `PATH`. The Claude skills still go in the project root's `.claude/skills/`. Commit `.ddev/.env.web` with the rest of `.ddev/`.
+
+If the directory already has `@playwright/test`, see the next section to keep the two on one browser revision.
 
 ## Sharing a browser version with other tools (Storybook/Vitest)
 

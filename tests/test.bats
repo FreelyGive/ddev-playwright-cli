@@ -146,6 +146,29 @@ teardown() {
   assert_browser_persists_across_restart
 }
 
+@test "install into a subdirectory" {
+  set -eu -o pipefail
+  echo "# ddev add-on get ${DIR} into tests/playwright with project ${PROJNAME} in $(pwd)" >&3
+  mkdir -p tests/playwright
+  echo '{"name": "e2e", "private": true}' > tests/playwright/package.json
+  run ddev dotenv set .ddev/.env.web --playwright-cli-dir=/var/www/html/tests/playwright
+  assert_success
+  run ddev add-on get "${DIR}"
+  assert_success
+  run ddev restart -y
+  assert_success
+  refute_hook_failure
+  # The npm project stays in the subdirectory, and the root gets none.
+  assert_file_not_exists "${TESTDIR}/package.json"
+  assert_file_not_exists "${TESTDIR}/node_modules"
+  assert_file_contains "${TESTDIR}/tests/playwright/package.json" '"@playwright/cli"'
+  run ddev exec 'readlink -f "$HOME/.local/bin/playwright-cli"'
+  assert_success
+  assert_output --partial "/var/www/html/tests/playwright/node_modules/"
+  # Skills still land in the project root (checked by health_checks).
+  health_checks
+}
+
 # bats test_tags=release
 @test "install from release" {
   set -eu -o pipefail
