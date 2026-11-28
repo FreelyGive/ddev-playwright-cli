@@ -1,10 +1,18 @@
 #ddev-generated
 hooks:
   post-start:
-    # Add @playwright/cli to package.json if it isn't already declared.
-    - exec: "grep -q '\"@playwright/cli\"' /var/www/html/package.json || npm install --save-dev @playwright/cli"
+    # The npm project that holds @playwright/cli is PLAYWRIGHT_CLI_DIR, the
+    # project root by default. To keep it out of the root, for example next to
+    # an existing Playwright test suite:
+    #   ddev dotenv set .ddev/.env.web --playwright-cli-dir=/var/www/html/tests/playwright
+    # Add @playwright/cli to its package.json if it isn't already declared.
+    - exec: "cd \"${PLAYWRIGHT_CLI_DIR:-/var/www/html}\" && { grep -qs '\"@playwright/cli\"' package.json || npm install --save-dev @playwright/cli; }"
     # Install dependencies from the lockfile if the binary isn't present yet.
-    - exec: "[ -x /var/www/html/node_modules/.bin/playwright-cli ] || npm ci"
+    - exec: "cd \"${PLAYWRIGHT_CLI_DIR:-/var/www/html}\" && { [ -x node_modules/.bin/playwright-cli ] || npm ci; }"
+    # Put playwright-cli on PATH. The web user's own bin dir is writable and on
+    # PATH, unlike root-owned /usr/local/bin, and is set at start so it follows
+    # PLAYWRIGHT_CLI_DIR.
+    - exec: "mkdir -p \"$HOME/.local/bin\" && ln -sf \"${PLAYWRIGHT_CLI_DIR:-/var/www/html}/node_modules/.bin/playwright-cli\" \"$HOME/.local/bin/playwright-cli\""
     # DDEV v1.25.6+ no longer mounts ddev-global-cache in the web container
     # (ddev/ddev#9024, #9045), so PLAYWRIGHT_BROWSERS_PATH would sit on the
     # container filesystem and the browser would download again on every
@@ -18,7 +26,8 @@ hooks:
         fi
     # Install chromium and playwright-cli skills.
     - exec: "playwright-cli install-browser chromium"
-    - exec: "[[ -d /var/www/html/.claude/skills/playwright-cli ]] || playwright-cli install --skills"
+    # Skills always go in the project root's .claude/, wherever the npm project is.
+    - exec: "[[ -d /var/www/html/.claude/skills/playwright-cli ]] || (cd /var/www/html && playwright-cli install --skills)"
     # Configure the cert store for DDEV/mkcert from the host.
     - exec: mkdir -p $HOME/.pki/nssdb && certutil -d sql:$HOME/.pki/nssdb -N --empty-password && certutil -d sql:$HOME/.pki/nssdb -A -t "C,," -n mkcert-ca -i $(mkcert -CAROOT)/rootCA.pem
 web_environment:
