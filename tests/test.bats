@@ -95,12 +95,23 @@ health_checks() {
   assert_output "1"
 }
 
+# The browser survives a restart without being downloaded again. On DDEV
+# v1.25.6+ that needs the browser path linked into the persistent project cache.
+assert_browser_persists_across_restart() {
+  run ddev restart -y
+  assert_success
+  refute_hook_failure
+  refute_output --partial "Downloading Chrome"
+}
+
 # Confirm the browser is provisioned by the install-browser hook itself, not as a
 # side effect of npm's install-time download. Wipe the shared browser cache and
 # restart with node_modules intact (npm install/ci are skipped), so the
 # install-browser hook is the only thing that can re-provision the browser.
 assert_browser_reinstalled_by_hook() {
-  run ddev exec rm -rf /mnt/ddev-global-cache/playwright-browsers
+  # The path may be a symlink into the project cache (DDEV v1.25.6+), so wipe
+  # what it resolves to as well as the path itself.
+  run ddev exec 'rm -rf "$(readlink -f "$PLAYWRIGHT_BROWSERS_PATH")" "$PLAYWRIGHT_BROWSERS_PATH"'
   assert_success
   run ddev restart -y
   assert_success
@@ -132,6 +143,7 @@ teardown() {
   refute_hook_failure
   health_checks
   assert_browser_reinstalled_by_hook
+  assert_browser_persists_across_restart
 }
 
 # bats test_tags=release

@@ -35,7 +35,7 @@ Because it runs inside the container, it trusts DDEV's mkcert CA, so you can ope
 On each `ddev start`, the add-on:
 
 - adds `@playwright/cli` to your project's `package.json` (if not already declared) and installs it;
-- installs the Chromium browser into DDEV's shared browser cache (`/mnt/ddev-global-cache/playwright-browsers`);
+- installs the Chromium browser into `/mnt/ddev-global-cache/playwright-browsers` (DDEV's shared global cache, or on DDEV v1.25.6+ a link to the persistent per-project cache, see below);
 - installs the Playwright CLI Claude skills into `.claude/skills/`;
 - adds DDEV's mkcert CA to the browser's trust store so it can open `https://*.ddev.site` URLs.
 
@@ -44,6 +44,8 @@ Commit the resulting changes — the `.ddev/` directory, the `package.json`/lock
 ## Sharing a browser version with other tools (Storybook/Vitest)
 
 The add-on sets `PLAYWRIGHT_BROWSERS_PATH=/mnt/ddev-global-cache/playwright-browsers`, DDEV's persistent global cache, so every Playwright-based tool in the project downloads and reuses browsers from one shared location instead of each fetching its own.
+
+From DDEV v1.25.6 the `ddev-global-cache` volume is no longer mounted in the web container, so that path would be lost on every restart and the browser downloaded again. On those versions the add-on's post-start hook makes `/mnt/ddev-global-cache/playwright-browsers` a symlink to `/mnt/ddev-project-cache/playwright-browsers`, the persistent per-project cache. `PLAYWRIGHT_BROWSERS_PATH` is unchanged, so other tools keep working, but the cache is then per project rather than shared across projects.
 
 Sharing only works if the tools agree on a browser **revision**, which is tied to the `playwright-core` version. Two tools reuse the same browser only when they resolve to the same `playwright-core`. To guarantee that, pin a single `playwright-core` across `@playwright/cli` and your test tooling — for example with npm `overrides` (or `resolutions` for pnpm/yarn) in `package.json`:
 
